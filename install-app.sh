@@ -48,7 +48,8 @@ show_menu() {
     else
         echo "Installers found:"
         for i in "${!INSTALLERS[@]}"; do
-            echo "$((i + 1))) $(basename "${INSTALLERS[$i]}")"
+            local size=$(du -h "${INSTALLERS[$i]}" | cut -f1)
+            echo "$((i + 1))) $(basename "${INSTALLERS[$i]}") [$size]"
         done
     fi
 
