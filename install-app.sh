@@ -14,33 +14,46 @@ NC='\033[0m' # No Color
 # Supported installer types
 INSTALLER_PATTERNS=("*.deb" "*.sh" "*.AppImage" "*.tar.gz")
 
+# Global array to store installer list
+INSTALLERS=()
+
+get_installers() {
+    local -a installers=()
+
+    # Collect all matching files
+    for pattern in "${INSTALLER_PATTERNS[@]}"; do
+        while IFS= read -r file; do
+            if [[ -f "$file" ]]; then
+                installers+=("$file")
+            fi
+        done < <(find "$CURRENT_DIR" -maxdepth 1 -name "$pattern" -type f 2>/dev/null | sort)
+    done
+
+    # Print installers one per line
+    printf '%s\n' "${installers[@]}"
+}
+
 show_menu() {
     clear
     echo "Current folder: $CURRENT_DIR"
     echo ""
-    echo "Installers found:"
 
-    # Clear previous results and scan for installers
-    installers=()
-    for pattern in "${INSTALLER_PATTERNS[@]}"; do
-        while IFS= read -r -d '' file; do
-            installers+=("$file")
-        done < <(find "$CURRENT_DIR" -maxdepth 1 -name "$pattern" -type f -print0 | sort -z)
-    done
+    # Get installers into an array
+    mapfile -t INSTALLERS < <(get_installers)
 
-    # Display menu
-    if [[ ${#installers[@]} -eq 0 ]]; then
-        echo "No installers found."
+    if [[ ${#INSTALLERS[@]} -eq 0 ]]; then
+        echo "No installers found in this folder."
     else
-        for i in "${!installers[@]}"; do
-            echo "$((i + 1))) $(basename "${installers[$i]}")"
+        echo "Installers found:"
+        for i in "${!INSTALLERS[@]}"; do
+            echo "$((i + 1))) $(basename "${INSTALLERS[$i]}")"
         done
     fi
 
     echo ""
     echo "Options:"
-    echo "$((${#installers[@]} + 1))) Change folder"
-    echo "$((${#installers[@]} + 2))) Exit"
+    echo "$((${#INSTALLERS[@]} + 1))) Change folder"
+    echo "$((${#INSTALLERS[@]} + 2))) Exit"
     echo ""
 }
 
@@ -48,9 +61,8 @@ main() {
     while true; do
         show_menu
 
-        local num_installers=${#installers[@]}
-        local change_folder_option=$((num_installers + 1))
-        local exit_option=$((num_installers + 2))
+        local change_folder_option=$((${#INSTALLERS[@]} + 1))
+        local exit_option=$((${#INSTALLERS[@]} + 2))
 
         read -p "Pick an option: " choice
 
@@ -72,8 +84,8 @@ main() {
             continue
         fi
 
-        # Handle installer selection (1 to num_installers)
-        if [[ "$choice" =~ ^[0-9]+$ ]] && [[ "$choice" -ge 1 ]] && [[ "$choice" -le "$num_installers" ]]; then
+        # Handle installer selection
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [[ "$choice" -ge 1 ]] && [[ "$choice" -le "${#INSTALLERS[@]}" ]]; then
             local installer_index=$((choice - 1))
             # Installation handler will be implemented in Task 3
             echo "Installation handler will be implemented in Task 3"
