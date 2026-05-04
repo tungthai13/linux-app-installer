@@ -184,7 +184,7 @@ main() {
             if [[ -d "$new_dir" ]]; then
                 CURRENT_DIR="$new_dir"
             else
-                echo -e "${RED}Invalid folder: $new_dir${NC}"
+                echo -e "${RED}Invalid folder: $new_dir${NC}" >&2
                 read -p "Press Enter to continue..."
             fi
             continue
@@ -195,7 +195,7 @@ main() {
             local installer_index=$((choice - 1))
             install_file "${INSTALLERS[$installer_index]}"
         else
-            echo -e "${RED}Invalid option${NC}"
+            echo -e "${RED}Invalid option${NC}" >&2
             read -p "Press Enter to continue..."
         fi
     done
