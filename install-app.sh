@@ -20,17 +20,15 @@ INSTALLERS=()
 get_installers() {
     local -a installers=()
 
-    # Collect all matching files
-    for pattern in "${INSTALLER_PATTERNS[@]}"; do
-        while IFS= read -r file; do
-            if [[ -f "$file" ]]; then
-                installers+=("$file")
-            fi
-        done < <(find "$CURRENT_DIR" -maxdepth 1 -name "$pattern" -type f 2>/dev/null | sort)
+    # Use glob expansion with nullglob to avoid errors on no matches
+    shopt -s nullglob
+    for file in "$CURRENT_DIR"/{*.deb,*.sh,*.AppImage,*.tar.gz}; do
+        [[ -f "$file" ]] && installers+=("$file")
     done
+    shopt -u nullglob
 
-    # Print installers one per line
-    printf '%s\n' "${installers[@]}"
+    # Sort and print
+    printf '%s\n' "${installers[@]}" | sort
 }
 
 show_menu() {
@@ -38,7 +36,8 @@ show_menu() {
     echo "Current folder: $CURRENT_DIR"
     echo ""
 
-    # Get installers into an array
+    # Clear previous results and populate array with new scan
+    INSTALLERS=()
     mapfile -t INSTALLERS < <(get_installers)
 
     if [[ ${#INSTALLERS[@]} -eq 0 ]]; then
@@ -57,12 +56,118 @@ show_menu() {
     echo ""
 }
 
+install_file() {
+    local file="$1"
+
+    # Check if file still exists
+    if [[ ! -f "$file" ]]; then
+        echo -e "${RED}Error: File not found. It may have been moved or deleted.${NC}"
+        read -p "Press Enter to continue..."
+        return 1
+    fi
+
+    local filename=$(basename "$file")
+
+    # Confirm before installing
+    echo ""
+    read -p "Install $filename? (y/n): " confirm
+    if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
+        echo "Cancelled."
+        read -p "Press Enter to continue..."
+        return 0
+    fi
+
+    echo ""
+    echo "Installing $filename..."
+    echo ""
+
+    # Determine file type and run appropriate installer
+    case "$file" in
+        *.deb)
+            install_deb "$file"
+            ;;
+        *.sh)
+            install_sh "$file"
+            ;;
+        *.AppImage)
+            install_appimage "$file"
+            ;;
+        *.tar.gz)
+            install_targz "$file"
+            ;;
+        *)
+            echo -e "${RED}Unknown file type: $file${NC}"
+            ;;
+    esac
+
+    echo ""
+    read -p "Press Enter to continue..."
+}
+
+install_deb() {
+    local file="$1"
+
+    # Install the package
+    if sudo dpkg -i "$file"; then
+        echo -e "${GREEN}Package installed successfully.${NC}"
+        echo ""
+        echo "Resolving dependencies..."
+
+        # Fix any missing dependencies
+        if sudo apt install -f -y; then
+            echo -e "${GREEN}Dependencies resolved.${NC}"
+        else
+            echo -e "${YELLOW}Some dependencies could not be resolved. Run 'sudo apt install -f' manually.${NC}"
+        fi
+    else
+        echo -e "${RED}Installation failed. Check error messages above.${NC}"
+    fi
+}
+
+install_sh() {
+    local file="$1"
+
+    # Run the shell script
+    if bash "$file"; then
+        echo -e "${GREEN}Script executed successfully.${NC}"
+    else
+        echo -e "${RED}Script execution failed. Check error messages above.${NC}"
+    fi
+}
+
+install_appimage() {
+    local file="$1"
+
+    # Make executable and run
+    if chmod +x "$file" && "$file"; then
+        echo -e "${GREEN}AppImage executed successfully.${NC}"
+    else
+        echo -e "${RED}AppImage execution failed. Check error messages above.${NC}"
+    fi
+}
+
+install_targz() {
+    local file="$1"
+    local extract_dir=$(dirname "$file")
+
+    echo "Extracting $file to $extract_dir..."
+
+    if tar -xzf "$file" -C "$extract_dir"; then
+        echo -e "${GREEN}Archive extracted successfully.${NC}"
+        echo "Contents have been extracted to: $extract_dir"
+    else
+        echo -e "${RED}Extraction failed. Check error messages above.${NC}"
+    fi
+}
+
 main() {
     while true; do
         show_menu
 
-        local change_folder_option=$((${#INSTALLERS[@]} + 1))
-        local exit_option=$((${#INSTALLERS[@]} + 2))
+        # Cache the installer count to avoid repeated calculations
+        local count=${#INSTALLERS[@]}
+        local change_folder_option=$((count + 1))
+        local exit_option=$((count + 2))
 
         read -p "Pick an option: " choice
 
@@ -85,11 +190,9 @@ main() {
         fi
 
         # Handle installer selection
-        if [[ "$choice" =~ ^[0-9]+$ ]] && [[ "$choice" -ge 1 ]] && [[ "$choice" -le "${#INSTALLERS[@]}" ]]; then
+        if [[ "$choice" =~ ^[0-9]+$ ]] && [[ "$choice" -ge 1 ]] && [[ "$choice" -le "$count" ]]; then
             local installer_index=$((choice - 1))
-            # Installation handler will be implemented in Task 3
-            echo "Installation handler will be implemented in Task 3"
-            read -p "Press Enter to continue..."
+            install_file "${INSTALLERS[$installer_index]}"
         else
             echo -e "${RED}Invalid option${NC}"
             read -p "Press Enter to continue..."
