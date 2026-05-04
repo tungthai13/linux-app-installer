@@ -20,8 +20,8 @@ show_menu() {
     echo ""
     echo "Installers found:"
 
-    # Scan for installers and store in array
-    local -a installers=()
+    # Clear previous results and scan for installers
+    installers=()
     for pattern in "${INSTALLER_PATTERNS[@]}"; do
         while IFS= read -r -d '' file; do
             installers+=("$file")
@@ -42,15 +42,13 @@ show_menu() {
     echo "$((${#installers[@]} + 1))) Change folder"
     echo "$((${#installers[@]} + 2))) Exit"
     echo ""
-
-    # Return the number of installers found (used in main loop)
-    return ${#installers[@]}
 }
 
 main() {
     while true; do
         show_menu
-        local num_installers=$?
+
+        local num_installers=${#installers[@]}
         local change_folder_option=$((num_installers + 1))
         local exit_option=$((num_installers + 2))
 
@@ -77,7 +75,7 @@ main() {
         # Handle installer selection (1 to num_installers)
         if [[ "$choice" =~ ^[0-9]+$ ]] && [[ "$choice" -ge 1 ]] && [[ "$choice" -le "$num_installers" ]]; then
             local installer_index=$((choice - 1))
-            # We'll implement the install function in Task 2
+            # Installation handler will be implemented in Task 3
             echo "Installation handler will be implemented in Task 3"
             read -p "Press Enter to continue..."
         else
