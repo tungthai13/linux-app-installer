@@ -58,14 +58,6 @@ show_menu() {
 
 install_file() {
     local file="$1"
-
-    # Check if file still exists
-    if [[ ! -f "$file" ]]; then
-        echo -e "${RED}Error: File not found. It may have been moved or deleted.${NC}"
-        read -p "Press Enter to continue..."
-        return 1
-    fi
-
     local filename=$(basename "$file")
 
     # Confirm before installing
@@ -96,7 +88,7 @@ install_file() {
             install_targz "$file"
             ;;
         *)
-            echo -e "${RED}Unknown file type: $file${NC}"
+            echo -e "${RED}Unknown file type: $file${NC}" >&2
             ;;
     esac
 
@@ -117,10 +109,11 @@ install_deb() {
         if sudo apt install -f -y; then
             echo -e "${GREEN}Dependencies resolved.${NC}"
         else
-            echo -e "${YELLOW}Some dependencies could not be resolved. Run 'sudo apt install -f' manually.${NC}"
+            echo -e "${YELLOW}Some dependencies could not be resolved. Run 'sudo apt install -f' manually.${NC}" >&2
         fi
     else
-        echo -e "${RED}Installation failed. Check error messages above.${NC}"
+        echo -e "${RED}Installation failed. Check error messages above.${NC}" >&2
+        return 1
     fi
 }
 
@@ -131,7 +124,8 @@ install_sh() {
     if bash "$file"; then
         echo -e "${GREEN}Script executed successfully.${NC}"
     else
-        echo -e "${RED}Script execution failed. Check error messages above.${NC}"
+        echo -e "${RED}Script execution failed. Check error messages above.${NC}" >&2
+        return 1
     fi
 }
 
@@ -139,10 +133,16 @@ install_appimage() {
     local file="$1"
 
     # Make executable and run
-    if chmod +x "$file" && "$file"; then
+    if ! chmod +x "$file"; then
+        echo -e "${RED}AppImage execution failed: Could not make executable.${NC}" >&2
+        return 1
+    fi
+
+    if "$file"; then
         echo -e "${GREEN}AppImage executed successfully.${NC}"
     else
-        echo -e "${RED}AppImage execution failed. Check error messages above.${NC}"
+        echo -e "${RED}AppImage execution failed. Check error messages above.${NC}" >&2
+        return 1
     fi
 }
 
@@ -156,7 +156,8 @@ install_targz() {
         echo -e "${GREEN}Archive extracted successfully.${NC}"
         echo "Contents have been extracted to: $extract_dir"
     else
-        echo -e "${RED}Extraction failed. Check error messages above.${NC}"
+        echo -e "${RED}Extraction failed. Check error messages above.${NC}" >&2
+        return 1
     fi
 }
 
