@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# Error handler
+trap 'echo -e "${RED}An error occurred. Returning to menu...${NC}" >&2; read -p "Press Enter to continue..."' ERR
+
 # Default to Downloads, allow user to change
 CURRENT_DIR="${HOME}/Downloads"
 
@@ -181,12 +184,28 @@ main() {
         # Handle change folder
         if [[ "$choice" == "$change_folder_option" ]]; then
             read -p "Enter folder path: " new_dir
-            if [[ -d "$new_dir" ]]; then
-                CURRENT_DIR="$new_dir"
-            else
+
+            # Expand ~ to home directory
+            new_dir="${new_dir/#\~/$HOME}"
+
+            # Convert to absolute path if relative
+            if [[ ! "$new_dir" = /* ]]; then
+                # Try to change to the directory and get its absolute path
+                if cd "$new_dir" 2>/dev/null; then
+                    new_dir="$(pwd)"
+                    cd - > /dev/null  # Return to original directory
+                else
+                    echo -e "${RED}Invalid folder: $new_dir${NC}" >&2
+                    read -p "Press Enter to continue..."
+                    continue
+                fi
+            elif [[ ! -d "$new_dir" ]]; then
                 echo -e "${RED}Invalid folder: $new_dir${NC}" >&2
                 read -p "Press Enter to continue..."
+                continue
             fi
+
+            CURRENT_DIR="$new_dir"
             continue
         fi
 
