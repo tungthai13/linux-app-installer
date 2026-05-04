@@ -2,17 +2,17 @@
 
 set -euo pipefail
 
-# Error handler
-trap 'echo -e "${RED}An error occurred. Returning to menu...${NC}" >&2; read -p "Press Enter to continue..."' ERR
-
-# Default to Downloads, allow user to change
-CURRENT_DIR="${HOME}/Downloads"
-
 # Color codes for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
+
+# Error handler
+trap 'echo -e "${RED}An error occurred. Returning to menu...${NC}" >&2; read -p "Press Enter to continue..."' ERR
+
+# Default to Downloads, allow user to change
+CURRENT_DIR="${HOME}/Downloads"
 
 # Supported installer types
 INSTALLER_PATTERNS=("*.deb" "*.sh" "*.AppImage" "*.tar.gz")
